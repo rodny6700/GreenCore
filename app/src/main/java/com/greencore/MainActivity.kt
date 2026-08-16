@@ -15,6 +15,7 @@ import androidx.navigation.compose.rememberNavController
 import com.greencore.ui.LoginScreen
 import com.greencore.ui.SettingsScreen
 import com.greencore.ui.theme.GreenCoreTheme
+import com.greencore.ui.MainScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
                             LoginScreen(onLoginExitoso = { navController.navigate("settings") })
                         }
                         composable("settings") {
-                            SettingsScreen(
+                            MainScreen(
                                 darkModeActivado = darkModeActivado,
                                 onDarkModeCambiado = { darkModeActivado = it },
                                 notificacionesActivadas = notificacionesActivadas,
