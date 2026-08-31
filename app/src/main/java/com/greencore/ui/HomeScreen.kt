@@ -308,9 +308,10 @@ private fun estadoDireccional(valor: Double?, rangoIdeal: ClosedRange<Double>): 
 private fun estadoLuz(valor: Int?): Pair<String, Color> {
     if (valor == null) return "Sin datos" to Color.Gray
     return when {
-        valor < 1200 -> "Poca luz" to Color(0xFFFFC107)
-        valor < 3000 -> "Luz moderada" to Color(0xFF4CAF50)
-        else -> "Mucha luz" to Color(0xFFFF7043)
+        valor in 0..1365 -> "mucha luz" to Color(0xFFFF7043)      // 0-1365
+        valor in 1366..2730 -> "Luz moderada" to Color(0xFF4CAF50) // 1366-2730
+        valor in 2731..4095 -> "poca luz" to Color(0xFFFFC107)     // 2731-4095
+        else -> "Sin datos" to Color.Gray
     }
 }
 
