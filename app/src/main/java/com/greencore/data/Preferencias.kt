@@ -49,4 +49,28 @@ object Preferencias {
             val prefs = context.getSharedPreferences(NOMBRE_PREFS, Context.MODE_PRIVATE)
             prefs.edit().putLong(CLAVE_ULTIMA_MARCA, valor).apply()
         }
+
+    private const val CLAVE_CODIGO_DISPOSITIVO = "codigo_dispositivo"
+
+    fun obtenerCodigoDispositivo(context: Context): String? {
+        val prefs = context.getSharedPreferences(NOMBRE_PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(CLAVE_CODIGO_DISPOSITIVO, null)
+    }
+
+    fun guardarCodigoDispositivo(context: Context, codigo: String) {
+        val prefs = context.getSharedPreferences(NOMBRE_PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putString(CLAVE_CODIGO_DISPOSITIVO, codigo).apply()
+    }
+    private const val CLAVE_NOMBRE_INVERNADERO = "nombre_invernadero"
+
+    fun obtenerNombreInvernadero(context: Context): String {
+        val prefs = context.getSharedPreferences(NOMBRE_PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(CLAVE_NOMBRE_INVERNADERO, "") ?: ""
+    }
+
+    fun guardarNombreInvernadero(context: Context, nombre: String) {
+        val prefs = context.getSharedPreferences(NOMBRE_PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putString(CLAVE_NOMBRE_INVERNADERO, nombre).apply()
+    }
+
     }

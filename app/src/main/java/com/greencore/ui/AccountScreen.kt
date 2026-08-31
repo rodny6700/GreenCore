@@ -2,7 +2,9 @@ package com.greencore.ui
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +24,11 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.canhub.cropper.CropImageContract
+import com.canhub.cropper.CropImageContractOptions
+import com.canhub.cropper.CropImageOptions
+import com.canhub.cropper.CropImageView
+import com.greencore.data.Preferencias
 
 @Composable
 fun AccountScreen(onCerrarSesion: () -> Unit) {
@@ -33,22 +40,48 @@ fun AccountScreen(onCerrarSesion: () -> Unit) {
     var editandoNombre by remember { mutableStateOf(false) }
     var mensajeGuardado by remember { mutableStateOf<String?>(null) }
     var fotoUri by remember { mutableStateOf(auth.currentUser?.photoUrl) }
+    var mostrarSelectorFuente by remember { mutableStateOf(false) }
+    var nombreInvernadero by remember { mutableStateOf(Preferencias.obtenerNombreInvernadero(context)) }
+    var editandoInvernadero by remember { mutableStateOf(false) }
 
     val selectorImagen = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uriSeleccionada: Uri? ->
-        if (uriSeleccionada != null) {
-            context.contentResolver.takePersistableUriPermission(
-                uriSeleccionada,
-                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+        contract = CropImageContract()
+    ) { resultado ->
+        if (resultado.isSuccessful) {
+            val uriRecortada = resultado.uriContent
+            if (uriRecortada != null) {
+                fotoUri = uriRecortada
+
+                val cambios = UserProfileChangeRequest.Builder()
+                    .setPhotoUri(uriRecortada)
+                    .build()
+
+                auth.currentUser?.updateProfile(cambios)
+            }
+        }
+    }
+
+    val selectorGaleria = rememberLauncherForActivityResult(
+        contract = PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            selectorImagen.launch(
+                CropImageContractOptions(
+                    uri = uri,
+                    cropImageOptions = CropImageOptions(
+                        cropShape = CropImageView.CropShape.OVAL,
+                        fixAspectRatio = true,
+                        aspectRatioX = 1,
+                        aspectRatioY = 1,
+                        toolbarColor = android.graphics.Color.parseColor("#1A1A1A"),
+                        toolbarBackButtonColor = android.graphics.Color.WHITE,
+                        toolbarTintColor = android.graphics.Color.WHITE,
+                        activityBackgroundColor = android.graphics.Color.parseColor("#1A1A1A"),
+                        activityMenuTextColor = android.graphics.Color.WHITE,
+                        activityMenuIconColor = android.graphics.Color.WHITE
+                    )
+                )
             )
-            fotoUri = uriSeleccionada
-
-            val cambios = UserProfileChangeRequest.Builder()
-                .setPhotoUri(uriSeleccionada)
-                .build()
-
-            auth.currentUser?.updateProfile(cambios)
         }
     }
 
@@ -65,7 +98,7 @@ fun AccountScreen(onCerrarSesion: () -> Unit) {
                 .size(96.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { selectorImagen.launch("image/*") },
+                .clickable { mostrarSelectorFuente = true },
             contentAlignment = Alignment.Center
         ) {
             if (fotoUri != null) {
@@ -87,7 +120,7 @@ fun AccountScreen(onCerrarSesion: () -> Unit) {
         }
 
         Text(
-            text = "Toca para cambiar foto",
+            text = "presiona para cambiar foto",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -122,13 +155,16 @@ fun AccountScreen(onCerrarSesion: () -> Unit) {
                 Text("Guardar")
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = nombre.ifBlank { "Sin nombre" },
-                    style = MaterialTheme.typography.headlineSmall
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.align(Alignment.Center)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                IconButton(onClick = { editandoNombre = true }) {
+                IconButton(
+                    onClick = { editandoNombre = true },
+                    modifier = Modifier.align(Alignment.Center).offset(x = 90.dp)
+                ) {
                     Icon(imageVector = Icons.Default.Edit, contentDescription = "Editar nombre")
                 }
             }
@@ -139,6 +175,41 @@ fun AccountScreen(onCerrarSesion: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        if (editandoInvernadero) {
+            OutlinedTextField(
+                value = nombreInvernadero,
+                onValueChange = { nombreInvernadero = it },
+                label = { Text("Nombre del invernadero") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    Preferencias.guardarNombreInvernadero(context, nombreInvernadero)
+                    editandoInvernadero = false
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Guardar")
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = nombreInvernadero.ifBlank { "Sin nombre de invernadero" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                IconButton(
+                    onClick = { editandoInvernadero = true },
+                    modifier = Modifier.align(Alignment.Center).offset(x = 70.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Edit, contentDescription = "Editar nombre del invernadero")
+                }
+            }
+        }
 
         if (mensajeGuardado != null) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -163,6 +234,34 @@ fun AccountScreen(onCerrarSesion: () -> Unit) {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (mostrarSelectorFuente) {
+        AlertDialog(
+            onDismissRequest = { mostrarSelectorFuente = false },
+            title = { Text("Seleccionar fuente") },
+            text = {
+                Column {
+                    Text(
+                        text = "Galería",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                mostrarSelectorFuente = false
+                                selectorGaleria.launch(
+                                    PickVisualMediaRequest(PickVisualMedia.ImageOnly)
+                                )
+                            }
+                            .padding(vertical = 12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarSelectorFuente = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 

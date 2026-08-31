@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "280670587867",
+    "project_id": "greencore-198a0",
+    "storage_bucket": "greencore-198a0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:280670587867:android:4cad5e3846b70bce2235fe",
+        "android_client_info": {
+          "package_name": "com.greencore"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8LcZeEf9c9hZ0SgfIXMkxyig4TUdknXk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

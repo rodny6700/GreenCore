@@ -1,23 +1,53 @@
 package com.greencore.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.greencore.data.ClimaActual
-import com.greencore.data.TemperaturaApi
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.greencore.data.ClimaActual
+import com.greencore.data.Preferencias
+import com.greencore.data.SensorEsp32Api
+import com.greencore.data.TemperaturaApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private val notasUtiles = listOf(
     "Regá temprano en la mañana para reducir la evaporación.",
@@ -32,10 +62,21 @@ private val notasUtiles = listOf(
 fun HomeScreen() {
     var clima by remember { mutableStateOf<ClimaActual?>(null) }
     var cargando by remember { mutableStateOf(true) }
+    var valorLuz by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(Unit) {
         clima = TemperaturaApi.obtenerClimaActual()
         cargando = false
+    }
+
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val codigo = Preferencias.obtenerCodigoDispositivo(context)
+            valorLuz = if (codigo != null) SensorEsp32Api.obtenerValorLuz(codigo) else null
+            delay(2000)
+        }
     }
 
     val estadoPager = rememberPagerState(pageCount = { notasUtiles.size })
@@ -93,6 +134,50 @@ fun HomeScreen() {
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        val estadoPagerSalud = rememberPagerState(initialPage = 1, pageCount = { 3 })
+
+        HorizontalPager(
+            state = estadoPagerSalud,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 64.dp),
+            pageSpacing = 16.dp
+        ) { pagina ->
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                when (pagina) {
+                    0 -> {
+                        val (estadoTexto, estadoColor) = estadoDireccional(clima?.temperatura, 20.0..30.0)
+                        CirculoSensor(
+                            titulo = "Temperatura",
+                            valorTexto = if (cargando) "..." else clima?.temperatura?.let { "$it°C" } ?: "Sin datos",
+                            porcentaje = porcentajeCercania(clima?.temperatura, rangoIdeal = 20.0..30.0, maximoEscala = 45.0),
+                            tamano = 90.dp,
+                            estado = if (cargando) null else estadoTexto,
+                            colorEstado = estadoColor
+                        )
+                    }
+                    1 -> CirculoSensor(
+                        titulo = "Salud general",
+                        valorTexto = "Próximamente",
+                        porcentaje = 0f,
+                        tamano = 140.dp
+                    )
+                    2 -> {
+                        val (estadoTexto, estadoColor) = estadoDireccional(clima?.humedad, 40.0..60.0)
+                        CirculoSensor(
+                            titulo = "Humedad del aire",
+                            valorTexto = if (cargando) "..." else clima?.humedad?.let { "$it%" } ?: "Sin datos",
+                            porcentaje = porcentajeCercania(clima?.humedad, rangoIdeal = 40.0..60.0, maximoEscala = 100.0),
+                            tamano = 90.dp,
+                            estado = if (cargando) null else estadoTexto,
+                            colorEstado = estadoColor
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
         Text(
             text = "Estado de sensores",
             style = MaterialTheme.typography.titleMedium,
@@ -110,39 +195,92 @@ fun HomeScreen() {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            FilaSensor(
-                titulo = "Temperatura",
-                valorTexto = if (cargando) "Cargando..." else clima?.temperatura?.let { "$it°C" } ?: "Sin datos",
-                porcentaje = porcentajeCercania(clima?.temperatura, rangoIdeal = 20.0..30.0, maximoEscala = 45.0)
+            val (estadoLuzTexto, estadoLuzColor) = estadoLuz(valorLuz)
+            TarjetaSensor(
+                icono = Icons.Default.WbSunny,
+                titulo = "Luz solar",
+                valorTexto = valorLuz?.let { "$it" } ?: "Sin datos",
+                porcentaje = valorLuz?.let { (it / 4095f).coerceIn(0f, 1f) } ?: 0f,
+                estado = if (valorLuz != null) estadoLuzTexto else null,
+                colorEstado = estadoLuzColor
             )
-            FilaSensor(
-                titulo = "Humedad del aire",
-                valorTexto = if (cargando) "Cargando..." else clima?.humedad?.let { "$it%" } ?: "Sin datos",
-                porcentaje = porcentajeCercania(clima?.humedad, rangoIdeal = 40.0..60.0, maximoEscala = 100.0)
-            )
-            FilaSensor(titulo = "Humedad de tierra", valorTexto = "Próximamente", porcentaje = 0f)
-            FilaSensor(titulo = "Calidad del aire", valorTexto = "Próximamente", porcentaje = 0f)
-            FilaSensor(titulo = "Luz solar", valorTexto = "Próximamente", porcentaje = 0f)
-            FilaSensor(titulo = "Salud general", valorTexto = "Próximamente", porcentaje = 0f)
         }
     }
 }
 
 @Composable
-private fun FilaSensor(titulo: String, valorTexto: String, porcentaje: Float) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(titulo, style = MaterialTheme.typography.bodyMedium)
-            Text(valorTexto, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+private fun CirculoSensor(
+    titulo: String,
+    valorTexto: String,
+    porcentaje: Float,
+    tamano: Dp = 100.dp,
+    estado: String? = null,
+    colorEstado: Color = MaterialTheme.colorScheme.primary
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(tamano)) {
+            CircularProgressIndicator(
+                progress = { porcentaje },
+                modifier = Modifier.fillMaxSize(),
+                strokeWidth = 8.dp
+            )
+            Text(
+                text = valorTexto,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold
+            )
         }
         Spacer(modifier = Modifier.height(6.dp))
-        LinearProgressIndicator(
-            progress = { porcentaje },
-            modifier = Modifier.fillMaxWidth().height(6.dp)
-        )
+        Text(titulo, style = MaterialTheme.typography.bodyMedium)
+        if (estado != null) {
+            Text(
+                text = estado,
+                style = MaterialTheme.typography.labelSmall,
+                color = colorEstado,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+// Tarjeta con ícono, para sensores que sí tienen dato real (como Luz solar)
+@Composable
+private fun TarjetaSensor(
+    icono: androidx.compose.ui.graphics.vector.ImageVector,
+    titulo: String,
+    valorTexto: String,
+    porcentaje: Float,
+    estado: String?,
+    colorEstado: Color
+) {
+    Card(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = icono, contentDescription = titulo, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(titulo, style = MaterialTheme.typography.bodyMedium)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(valorTexto, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    if (estado != null) {
+                        Text(estado, style = MaterialTheme.typography.labelSmall, color = colorEstado)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { porcentaje },
+                modifier = Modifier.fillMaxWidth().height(6.dp)
+            )
+        }
     }
 }
 
@@ -153,6 +291,26 @@ private fun porcentajeCercania(valor: Double?, rangoIdeal: ClosedRange<Double>, 
         valor in rangoIdeal -> 1f
         valor < rangoIdeal.start -> (valor / rangoIdeal.start).toFloat().coerceIn(0f, 1f)
         else -> (1f - ((valor - rangoIdeal.endInclusive) / (maximoEscala - rangoIdeal.endInclusive))).toFloat().coerceIn(0f, 1f)
+    }
+}
+
+// Traduce un valor + su rango ideal a una palabra y color de estado
+private fun estadoDireccional(valor: Double?, rangoIdeal: ClosedRange<Double>): Pair<String, Color> {
+    if (valor == null) return "Sin datos" to Color.Gray
+    return when {
+        valor in rangoIdeal -> "Ideal" to Color(0xFF4CAF50)
+        valor < rangoIdeal.start -> "Baja" to Color(0xFFFFC107)
+        else -> "Alta" to Color(0xFFFF7043)
+    }
+}
+
+// Traduce el valor crudo de luz (0-4095) a una etiqueta cualitativa
+private fun estadoLuz(valor: Int?): Pair<String, Color> {
+    if (valor == null) return "Sin datos" to Color.Gray
+    return when {
+        valor < 1200 -> "Poca luz" to Color(0xFFFFC107)
+        valor < 3000 -> "Luz moderada" to Color(0xFF4CAF50)
+        else -> "Mucha luz" to Color(0xFFFF7043)
     }
 }
 
