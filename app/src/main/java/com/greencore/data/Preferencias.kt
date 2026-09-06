@@ -54,10 +54,12 @@ object Preferencias {
 
     fun obtenerCodigoDispositivo(context: Context): String? {
         val prefs = context.getSharedPreferences(NOMBRE_PREFS, Context.MODE_PRIVATE)
-        return prefs.getString(CLAVE_CODIGO_DISPOSITIVO, null)
+        val codigo = prefs.getString(CLAVE_CODIGO_DISPOSITIVO, null)
+        // Si el código está vacío o es "null" como string, devuelve null
+        return if (codigo.isNullOrBlank()) null else codigo
     }
 
-    fun guardarCodigoDispositivo(context: Context, codigo: String) {
+    fun guardarCodigoDispositivo(context: Context, codigo: String?) {
         val prefs = context.getSharedPreferences(NOMBRE_PREFS, Context.MODE_PRIVATE)
         prefs.edit().putString(CLAVE_CODIGO_DISPOSITIVO, codigo).apply()
     }

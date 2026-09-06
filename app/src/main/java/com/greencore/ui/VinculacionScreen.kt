@@ -18,7 +18,11 @@ fun VinculacionScreen() {
     val context = LocalContext.current
     val corrutina = rememberCoroutineScope()
 
-    var codigoVinculado by remember { mutableStateOf(Preferencias.obtenerCodigoDispositivo(context)) }
+    // ✅ Ahora trata cadenas vacías como "no vinculado"
+    val codigoGuardado = Preferencias.obtenerCodigoDispositivo(context)
+    var codigoVinculado by remember {
+        mutableStateOf(if (codigoGuardado.isNullOrBlank()) null else codigoGuardado)
+    }
     var codigoUnico by remember { mutableStateOf("") }
     var tipoPlantaExpandido by remember { mutableStateOf(false) }
     var tipoPlantaSeleccionada by remember { mutableStateOf("Selecciona un tipo") }
@@ -34,7 +38,7 @@ fun VinculacionScreen() {
         Spacer(modifier = Modifier.height(24.dp))
 
         if (codigoVinculado != null) {
-            // Ya hay un dispositivo vinculado: mostramos su estado y la opción de desvincular
+            // Ya hay un dispositivo vinculado
             Text("Dispositivo vinculado:", style = MaterialTheme.typography.bodyMedium)
             Text(codigoVinculado ?: "", style = MaterialTheme.typography.titleLarge)
 
@@ -42,7 +46,8 @@ fun VinculacionScreen() {
 
             Button(
                 onClick = {
-                    Preferencias.guardarCodigoDispositivo(context, "")
+                    // ✅ Al desvincular, guardamos null explícitamente
+                    Preferencias.guardarCodigoDispositivo(context, null)
                     codigoVinculado = null
                     mensaje = null
                 },

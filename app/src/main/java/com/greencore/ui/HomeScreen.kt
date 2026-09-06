@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WbSunny
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.greencore.data.ClimaActual
@@ -64,6 +66,7 @@ fun HomeScreen() {
     var cargando by remember { mutableStateOf(true) }
     var valorLuz by remember { mutableStateOf<Int?>(null) }
 
+    // Obtener clima
     LaunchedEffect(Unit) {
         clima = TemperaturaApi.obtenerClimaActual()
         cargando = false
@@ -71,6 +74,7 @@ fun HomeScreen() {
 
     val context = LocalContext.current
 
+    // Obtener valor de luz desde Firebase
     LaunchedEffect(Unit) {
         while (true) {
             val codigo = Preferencias.obtenerCodigoDispositivo(context)
@@ -83,6 +87,7 @@ fun HomeScreen() {
     val corrutina = rememberCoroutineScope()
 
     Column(modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)) {
+        // Header
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -95,7 +100,7 @@ fun HomeScreen() {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Carrusel de notas: la del centro se ve grande, las de los costados achicadas
+        // Carrusel de notas útiles
         HorizontalPager(
             state = estadoPager,
             contentPadding = PaddingValues(horizontal = 48.dp),
@@ -113,11 +118,9 @@ fun HomeScreen() {
                         scaleX = escala
                         scaleY = escala
                     }
-                    .then(
-                        Modifier.clickableNota {
-                            corrutina.launch { estadoPager.animateScrollToPage(pagina) }
-                        }
-                    )
+                    .clickable {
+                        corrutina.launch { estadoPager.animateScrollToPage(pagina) }
+                    }
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -126,7 +129,7 @@ fun HomeScreen() {
                     Text(
                         text = notasUtiles[pagina],
                         style = MaterialTheme.typography.bodyMedium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -134,6 +137,7 @@ fun HomeScreen() {
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        // Carrusel de salud (Temperatura, Salud general, Humedad)
         val estadoPagerSalud = rememberPagerState(initialPage = 1, pageCount = { 3 })
 
         HorizontalPager(
@@ -159,7 +163,9 @@ fun HomeScreen() {
                         titulo = "Salud general",
                         valorTexto = "Próximamente",
                         porcentaje = 0f,
-                        tamano = 140.dp
+                        tamano = 140.dp,
+                        estado = null,
+                        colorEstado = Color.Gray
                     )
                     2 -> {
                         val (estadoTexto, estadoColor) = estadoDireccional(clima?.humedad, 40.0..60.0)
@@ -178,6 +184,7 @@ fun HomeScreen() {
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        // Sección de sensores
         Text(
             text = "Estado de sensores",
             style = MaterialTheme.typography.titleMedium,
@@ -243,7 +250,6 @@ private fun CirculoSensor(
     }
 }
 
-// Tarjeta con ícono, para sensores que sí tienen dato real (como Luz solar)
 @Composable
 private fun TarjetaSensor(
     icono: androidx.compose.ui.graphics.vector.ImageVector,
@@ -254,7 +260,7 @@ private fun TarjetaSensor(
     colorEstado: Color
 ) {
     Card(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -284,7 +290,7 @@ private fun TarjetaSensor(
     }
 }
 
-// Calcula qué tan cerca está un valor de su rango ideal, como porcentaje de 0f a 1f
+// Función auxiliar: calcula porcentaje de cercanía al rango ideal
 private fun porcentajeCercania(valor: Double?, rangoIdeal: ClosedRange<Double>, maximoEscala: Double): Float {
     if (valor == null) return 0f
     return when {
@@ -294,26 +300,24 @@ private fun porcentajeCercania(valor: Double?, rangoIdeal: ClosedRange<Double>, 
     }
 }
 
-// Traduce un valor + su rango ideal a una palabra y color de estado
+// Función auxiliar: estado textual y color para temperatura/humedad
 private fun estadoDireccional(valor: Double?, rangoIdeal: ClosedRange<Double>): Pair<String, Color> {
     if (valor == null) return "Sin datos" to Color.Gray
     return when {
-        valor in rangoIdeal -> "Ideal" to Color(0xFF4CAF50)
-        valor < rangoIdeal.start -> "Baja" to Color(0xFFFFC107)
-        else -> "Alta" to Color(0xFFFF7043)
+        valor in rangoIdeal -> "Ideal ✅" to Color(0xFF4CAF50)
+        valor < rangoIdeal.start -> "Baja 📉" to Color(0xFFFFC107)
+        else -> "Alta 📈" to Color(0xFFFF7043)
     }
 }
 
-// Traduce el valor crudo de luz (0-4095) a una etiqueta cualitativa
+// Función auxiliar: estado textual y color para la luz
 private fun estadoLuz(valor: Int?): Pair<String, Color> {
     if (valor == null) return "Sin datos" to Color.Gray
     return when {
-        valor in 0..1365 -> "mucha luz" to Color(0xFFFF7043)      // 0-1365
-        valor in 1366..2730 -> "Luz moderada" to Color(0xFF4CAF50) // 1366-2730
-        valor in 2731..4095 -> "poca luz" to Color(0xFFFFC107)     // 2731-4095
+        valor in 0..1365 -> "Mucha luz 🌞" to Color(0xFFFF7043)
+        valor in 1366..2730 -> "Luz moderada ☀️" to Color(0xFF4CAF50)
+        valor in 2731..4095 -> "Poca luz 🌥️" to Color(0xFFFFC107)
         else -> "Sin datos" to Color.Gray
     }
 }
 
-private fun Modifier.clickableNota(onClick: () -> Unit): Modifier =
-    this.then(Modifier.clickable(onClick = onClick))
